@@ -77,7 +77,8 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.1.17</div>
+  <div class="ver">YOUR TURN v0.2.0</div>
+  <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
 <div id="select" class="screen">
@@ -254,7 +255,9 @@ const INSTRUMENTS = [
   ["shamisen","三味線"],["sho","笙"],["recorder-soprano","ソプラノリコーダー"],["recorder-alto","アルトリコーダー"],["sanshin","三線"],
   ["voice-soprano","女声ソプラノ"],["voice-alto","女声アルト"],["voice-tenor","男声テノール"],["voice-baritone","男声バリトン"]
 ];
-function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(INSTRUMENTS.length, 1 + n); }
+const SAMPLED = { "piano":1,"flute":1,"clarinet":1,"violin":1,"cello":1,"trumpet":1,"sax-alto":1,"sax-soprano":1,"sax-tenor":1,"sax-baritone":1,"eguitar":1,"bass":1,"tuba":1,"trombone":1,"bassoon":1,"oboe":1,"recorder-soprano":1,"recorder-alto":1 };
+const AVAIL = INSTRUMENTS.filter(x=>SAMPLED[x[0]]);
+function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(AVAIL.length, 1 + n); }
 function instName(id){ const f = INSTRUMENTS.find(x=>x[0]===id); return f ? f[1] : id; }
 function recFor(id, mode){ const r = SAVE.records[id]; if(!r) return null; if(r.score !== undefined) return mode==="normal" ? r : null; return r[mode] || null; }
 
@@ -307,6 +310,68 @@ function diatonicThird(midi){
   return midi - pc + Math.floor(d2/7)*12 + CMAJ[d2 % 7];
 }
 function playInner(midi, t, dur, vol){ fmNote(midi, t, dur, vol||0.10, "inner"); }
+
+/* ===== 実録サンプル（レスポンス＝自分の音だけ実録。コールはFMのまま） ===== */
+const SAMPLES = {"piano": {"slot": 2.8, "notes": [21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90, 93, 96, 99, 102, 105, 108]}, "flute": {"slot": 2.8, "notes": [59, 62, 65, 68, 71, 74, 77, 80, 83, 86, 89, 92, 95, 97]}, "clarinet": {"slot": 2.8, "notes": [50, 53, 56, 59, 62, 65, 68, 71, 74, 77, 80, 83, 86, 89, 92, 95]}, "violin": {"slot": 2.8, "notes": [55, 58, 61, 64, 67, 70, 73, 76, 79, 82, 85, 88, 91, 94, 97, 100]}, "cello": {"slot": 2.8, "notes": [36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81]}, "trumpet": {"slot": 2.8, "notes": [52, 55, 58, 61, 64, 67, 70, 73, 76, 79, 82, 85, 87]}, "sax-alto": {"slot": 2.8, "notes": [49, 52, 55, 58, 61, 64, 67, 70, 73, 76, 79, 80]}, "sax-soprano": {"slot": 2.8, "notes": [56, 59, 62, 65, 68, 71, 74, 77, 80, 83, 86, 88]}, "sax-tenor": {"slot": 2.8, "notes": [44, 47, 50, 53, 56, 59, 62, 65, 68, 71, 74, 76]}, "sax-baritone": {"slot": 2.8, "notes": [36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69]}, "eguitar": {"slot": 2.8, "notes": [37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84]}, "bass": {"slot": 2.8, "notes": [25, 28, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 73]}, "tuba": {"slot": 2.8, "notes": [24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60]}, "trombone": {"slot": 2.8, "notes": [40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 72]}, "bassoon": {"slot": 2.8, "notes": [34, 37, 40, 43, 46, 49, 54, 58, 61, 64, 67, 70, 73, 74]}, "oboe": {"slot": 2.8, "notes": [58, 61, 64, 67, 71, 74, 77, 80, 83, 86, 89, 92]}, "recorder-soprano": {"slot": 2.8, "notes": [72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 91, 94, 96]}, "recorder-alto": {"slot": 2.8, "notes": [65, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88]}};
+const sampleCache = {}, sampleLoading = {};
+function loadSamples(inst){
+  if(!AC || sampleCache[inst] || sampleLoading[inst] || !SAMPLES[inst]) return;
+  sampleLoading[inst] = true;
+  fetch("samples/" + inst + ".mp3").then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); })
+  .then(ab=>AC.decodeAudioData(ab)).then(buf=>{
+    const sr = buf.sampleRate, slot = SAMPLES[inst].slot, ch = buf.getChannelData(0), map = {};
+    SAMPLES[inst].notes.forEach((m, i)=>{
+      const s0 = Math.floor(i*slot*sr), s1 = Math.min(ch.length, Math.floor((i+1)*slot*sr));
+      let on = s0; const th = 0.015;
+      while(on < s1 && Math.abs(ch[on]) < th) on++;
+      if(on > s0 + Math.floor(0.4*sr)) on = s0;
+      const len = Math.min(s1 - on, Math.floor(2.6*sr));
+      let peak = 0; for(let j=on;j<on+len;j+=4){ const a = Math.abs(ch[j]); if(a>peak) peak = a; }
+      const b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
+      const g = peak > 0 ? Math.min(2.5, 0.72/peak) : 1;
+      for(let j=0;j<len;j++) d[j] = ch[on+j]*g;
+      map[m] = b;
+    });
+    sampleCache[inst] = map;
+  }).catch(()=>{}).finally(()=>{ delete sampleLoading[inst]; });
+}
+function phraseShift(notes, inst){
+  const pack = SAMPLES[inst]; if(!pack) return 0;
+  const lo = pack.notes[0], hi = pack.notes[pack.notes.length-1];
+  let best = 0, bestOut = 1e9;
+  for(const sh of [0,-12,12,-24,24]){
+    let out = 0; for(const n of notes){ const m = n.midi + sh; if(m < lo || m > hi) out++; }
+    if(out < bestOut){ bestOut = out; best = sh; }
+  }
+  return best;
+}
+function playSample(inst, midi, t, vol){
+  const map = sampleCache[inst]; if(!map) return false;
+  let src = null, bd = 1e9;
+  for(const m of SAMPLES[inst].notes){ const d = Math.abs(m - midi); if(d < bd){ bd = d; src = m; } }
+  const s = AC.createBufferSource(); s.buffer = map[src];
+  s.playbackRate.value = Math.pow(2, (midi - src)/12);
+  const g = AC.createGain(); g.gain.value = vol;
+  s.connect(g); g.connect(master); s.start(t);
+  return true;
+}
+function playResponse(midi, t, dur, vol){
+  const inst = SAVE.instrument || "piano";
+  const pack = SAMPLES[inst];
+  if(pack){
+    let m2 = midi + (G && G.instShift ? G.instShift : 0);
+    const lo = pack.notes[0], hi = pack.notes[pack.notes.length-1];
+    while(m2 < lo) m2 += 12;
+    while(m2 > hi) m2 -= 12;
+    if(playSample(inst, m2, t, vol)) return;
+  }
+  playLead(midi, t, dur, vol);
+}
+function previewInst(inst){
+  if(!AC) return;
+  loadSamples(inst);
+  if(!playSample(inst, 69, AC.currentTime, 0.5)) playLead(69, AC.currentTime, 0.7, 0.3);
+}
 
 /* ===== タイトルBGM（ボレロ主題Aループ、簡易編曲） ===== */
 let titleBgmTimer=null, titleBgmNext=0, titleBgmStep=0;
@@ -361,15 +426,22 @@ for(const id in SAVE.records){
 function buildInstPanel(){
   const p = $("instPanel"); p.innerHTML = "";
   const un = unlockedCount();
-  INSTRUMENTS.forEach((it, i)=>{
+  AVAIL.forEach((it, i)=>{
     const b = document.createElement("button");
     b.className = "small";
     if(i < un){
       b.textContent = it[1] + (SAVE.instrument===it[0] ? " ✓" : "");
-      b.addEventListener("click", ()=>{ SAVE.instrument = it[0]; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：" + it[1]; buildInstPanel(); if(AC) playLead(69, AC.currentTime, 0.7, 0.3); });
+      b.addEventListener("click", ()=>{ SAVE.instrument = it[0]; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：" + it[1]; buildInstPanel(); previewInst(it[0]); });
     } else { b.textContent = "🔒 " + it[1]; b.classList.add("locked"); b.disabled = true; }
     p.appendChild(b);
   });
+  for(const it of INSTRUMENTS){
+    if(SAMPLED[it[0]]) continue;
+    const b = document.createElement("button");
+    b.className = "small locked"; b.disabled = true;
+    b.textContent = "🔒 " + it[1] + "（後日追加）";
+    p.appendChild(b);
+  }
 }
 $("instBtn").textContent = "楽器：" + instName(SAVE.instrument || "piano");
 $("instBtn").addEventListener("click", ()=>{
@@ -438,7 +510,8 @@ function startGame(cartId){
   curCartId = cartId;
   const c = CARTRIDGES[cartId];
   const eighth = 60/c.bpm/2; /* 8分音符の秒数 */
-  G = { cart:c, eighth, phraseIdx:0, phase:"call", phaseStart:0, notes:[], accEvents:[], scheduled:new Set(),
+  if(AC) loadSamples(SAVE.instrument || "piano");
+  G = { cart:c, eighth, phraseIdx:0, phase:"call", phaseStart:0, notes:[], accEvents:[], scheduled:new Set(), instShift:0,
         score:0, mode:(SAVE.mode||"normal"), counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0,DECO:0}, raf:0, gapUntil:0, started:false };
   $("hudSong").textContent = cartId==="castle" ? "ムソルグスキー ― 古城" : c.composer + " ― " + c.title;
   show("game"); fitCanvas();
@@ -458,6 +531,7 @@ function beginPhrase(idx){
   const c = G.cart;
   G.phraseIdx = idx; G.phase = (G.mode==="myturn") ? "response" : "call"; G.scheduled = new Set();
   G.notes = phraseNotes(idx); G.accEvents = phraseAcc(idx);
+  G.instShift = phraseShift(G.notes, SAVE.instrument || "piano");
   const now = performance.now()/1000;
   G.phaseStart = now + 1.2; /* 1.2秒の溜め */
   for(const n of G.notes){ n.time = 0; } /* phase開始時に確定 */
@@ -509,7 +583,7 @@ function finishGame(){
     const before = unlockedCount();
     SAVE.clears[id] = true; persist();
     const after = unlockedCount();
-    clearMsg = after > before ? ("クリア！ 新しい楽器『" + INSTRUMENTS[after-1][1] + "』が使えるようになりました") : "クリア！";
+    clearMsg = after > before ? ("クリア！ 新しい楽器『" + AVAIL[after-1][1] + "』が使えるようになりました") : "クリア！";
   } else if(!passed){
     clearMsg = "GOOD以上 " + Math.round(hits/totalNotes*100) + "% ― 60%でクリアです";
   }
@@ -551,8 +625,8 @@ cv.addEventListener("pointerdown", e=>{
   if(res.kind==="PERFECT"||res.kind==="GREAT"||res.kind==="GOOD"||res.kind==="MISS"){
     const n = G.notes[res.idx]; n.judged = true; n.hit = res.kind!=="MISS";
     G.counts[res.kind]++; G.score += SCORE[res.kind];
-    if(res.kind!=="MISS") playLead(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.30);
-    else playLead(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.08);
+    if(res.kind!=="MISS") playResponse(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.85);
+    else playResponse(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.25);
     popJudge(res.kind);
   } else if(res.kind==="DECO"){
     G.counts.DECO++; G.score += SCORE.DECO;
@@ -579,7 +653,7 @@ function tick(){
     for(const n of G.notes){
       if(!n.judged && now > n.time + JUDGE.consume){
         n.judged = true; n.hit = false; G.counts.MISS++;
-        if(AC) playLead(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.07);
+        if(AC) playResponse(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.2);
         popJudge("MISS"); updateHud();
       }
     }
