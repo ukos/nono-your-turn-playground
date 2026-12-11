@@ -77,7 +77,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.1.16</div>
+  <div class="ver">YOUR TURN v0.1.17</div>
 </div>
 
 <div id="select" class="screen">
@@ -251,7 +251,8 @@ const INSTRUMENTS = [
   ["sax-tenor","テナーサックス"],["sax-baritone","バリトンサックス"],["eguitar","エレキギター"],["bass","ベース"],
   ["cornet","コルネット"],["tuba","チューバ"],["trombone","トロンボーン"],["bassoon","ファゴット"],["shakuhachi","尺八"],
   ["oboe","オーボエ"],["sax-soprano-curved","カーブドソプラノサックス"],["flugelhorn","フリューゲルホルン"],["trumpet-piccolo","ピッコロトランペット"],
-  ["shamisen","三味線"],["sho","笙"],["recorder-soprano","ソプラノリコーダー"],["recorder-alto","アルトリコーダー"],["sanshin","三線"]
+  ["shamisen","三味線"],["sho","笙"],["recorder-soprano","ソプラノリコーダー"],["recorder-alto","アルトリコーダー"],["sanshin","三線"],
+  ["voice-soprano","女声ソプラノ"],["voice-alto","女声アルト"],["voice-tenor","男声テノール"],["voice-baritone","男声バリトン"]
 ];
 function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(INSTRUMENTS.length, 1 + n); }
 function instName(id){ const f = INSTRUMENTS.find(x=>x[0]===id); return f ? f[1] : id; }
