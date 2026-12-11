@@ -83,7 +83,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.3.7</div>
+  <div class="ver">YOUR TURN v0.3.8</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -262,7 +262,8 @@ const INSTRUMENTS = [
   ["voice-soprano","女声ソプラノ"],["voice-alto","女声アルト"],["voice-tenor","男声テノール"],["voice-baritone","男声バリトン"]
 ];
 const SAMPLED = { "piano":1,"flute":1,"clarinet":1,"violin":1,"cello":1,"trumpet":1,"sax-alto":1,"sax-soprano":1,"sax-tenor":1,"sax-baritone":1,"eguitar":1,"bass":1,"tuba":1,"trombone":1,"bassoon":1,"oboe":1,"recorder-soprano":1,"recorder-alto":1 };
-const AVAIL = INSTRUMENTS.filter(x=>SAMPLED[x[0]]);
+const SYNTH = { "sho":1 };
+const AVAIL = INSTRUMENTS.filter(x=>SAMPLED[x[0]] || SYNTH[x[0]]);
 function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(AVAIL.length, 1 + n); }
 function instName(id){ if(id==="epiano") return "電子ピアノ"; const f = INSTRUMENTS.find(x=>x[0]===id); return f ? f[1] : id; }
 function recFor(id, mode){ const r = SAVE.records[id]; if(!r) return null; if(r.score !== undefined) return mode==="normal" ? r : null; return r[mode] || null; }
@@ -309,6 +310,24 @@ function noiseHit(t, vol, dur){
   s.connect(f); f.connect(g); g.connect(master); s.start(t);
 }
 function playLead(midi, t, dur, vol){ fmNote(midi, t, dur, vol||0.30, "lead"); }
+function playSho(midi, t, dur, vol){
+  /* 笙（合成）: リードの倍音を重ねた持続音。立ち上がりはゆっくり、音符の長さで減衰する */
+  const f = 440*Math.pow(2,(midi-69)/12);
+  const d = Math.max(0.08, dur || 0.5), peak = (vol || 0.3) * 0.55;
+  const atk = Math.min(0.10, d * 0.35);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + atk);
+  g.gain.setValueAtTime(peak, t + Math.max(atk, d - 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.04);
+  g.connect(master);
+  const parts = [[1,0.80],[1.003,0.30],[2,0.34],[3,0.15],[4,0.07],[5,0.03]];
+  for(const [h,a] of parts){
+    const o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f * h;
+    const og = AC.createGain(); og.gain.value = a;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + d + 0.08);
+  }
+}
 const CMAJ = [0,2,4,5,7,9,11];
 function diatonicThird(midi){
   const pc = midi % 12, idx = CMAJ.indexOf(pc);
@@ -376,10 +395,12 @@ function playResponse(midi, t, dur, vol){
     while(m2 > hi) m2 -= 12;
     if(playSample(inst, m2, t, vol, dur)) return;
   }
+  if(inst === "sho"){ playSho(midi, t, dur, vol); return; }
   playLead(midi, t, dur, vol);
 }
 function previewInst(inst){
   if(!AC) return;
+  if(inst === "sho"){ playSho(69, AC.currentTime, 0.7, 0.3); return; }
   loadSamples(inst);
   if(!playSample(inst, 69, AC.currentTime, 0.5, 0.7)) playLead(69, AC.currentTime, 0.7, 0.3);
 }
@@ -452,7 +473,7 @@ function buildInstPanel(){
     p.appendChild(b);
   });
   for(const it of INSTRUMENTS){
-    if(SAMPLED[it[0]]) continue;
+    if(SAMPLED[it[0]] || SYNTH[it[0]]) continue;
     const b = document.createElement("button");
     b.className = "small locked"; b.disabled = true;
     b.textContent = "🔒 " + it[1] + "（後日追加）";
