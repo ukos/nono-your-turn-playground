@@ -82,7 +82,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.3.4</div>
+  <div class="ver">YOUR TURN v0.3.5</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -271,6 +271,7 @@ const $ = id => document.getElementById(id);
 function show(id){
   for(const s of document.querySelectorAll(".screen")) s.classList.remove("on");
   $(id).classList.add("on");
+  if(id === "title"){ buildInstPanel(); $("instBtn").textContent = "楽器：" + instName(SAVE.instrument || "epiano"); }
 }
 
 /* ===== 音 ===== */
