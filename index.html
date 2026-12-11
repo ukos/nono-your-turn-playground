@@ -91,7 +91,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.4.0</div>
+  <div class="ver">YOUR TURN v0.4.1</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -498,12 +498,6 @@ function buildInstPanel(){
       p.appendChild(b);
     }
   });
-  for(const it of INSTRUMENTS){
-    if(SAMPLED[it[0]] || SYNTH[it[0]]) continue;
-    const b = instCard(it[0], it[1], "pending", "後日追加");
-    b.disabled = true;
-    p.appendChild(b);
-  }
 }
 $("instBtn").textContent = "楽器：" + instName(SAVE.instrument || "epiano");
 $("instBtn").addEventListener("click", ()=>{
