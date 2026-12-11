@@ -24,8 +24,16 @@
   .selTop button{ width:auto; flex:none; margin:0; }
   .modeRow button{ flex:1; }
   .modeRow button.off{ opacity:.45; }
-  #instPanel button{ margin-top:8px; }
-  #instPanel button.locked{ opacity:.45; }
+  #instPanel{ max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+  .instcard{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; margin-top:8px; }
+  .instcard.on{ border-color:var(--gold); }
+  .instcard.locked{ opacity:.55; }
+  .instcard .itile{ position:relative; width:60px; height:60px; flex:none; border-radius:8px; overflow:hidden; border:1px solid var(--line); background:#0d1024; display:flex; align-items:center; justify-content:center; }
+  .instcard .itile img{ width:100%; height:100%; object-fit:cover; }
+  .instcard .iph{ font-family:Georgia,"Hiragino Mincho ProN",serif; font-style:italic; color:var(--gold); font-size:24px; }
+  .instcard .lockbadge{ position:absolute; right:2px; bottom:0; font-size:17px; text-shadow:0 1px 4px rgba(0,0,0,.9); }
+  .instcard .ilabel{ font-size:16px; line-height:1.4; }
+  .instcard .imeta{ display:block; font-size:12.5px; color:var(--mut); }
   #resClear{ color:var(--gold); min-height:1.2em; font-weight:700; font-size:15px; text-shadow:0 1px 10px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.9); }
   #resBest{ color:#efe9d6; font-weight:700; text-shadow:0 1px 10px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.9); }
   .resSongC{ text-shadow:0 1px 8px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.85); }
@@ -83,7 +91,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.3.8</div>
+  <div class="ver">YOUR TURN v0.3.9</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -455,28 +463,45 @@ for(const id in SAVE.records){
     if(rec.counts && total > 0 && (rec.counts.PERFECT + rec.counts.GREAT + rec.counts.GOOD)/total >= 0.6){ SAVE.clears[id] = true; break; }
   }
 }
+const INST_IMG = {};
+function instCard(id, name, state, meta){
+  const b = document.createElement("button");
+  b.className = "instcard" + (state === "on" ? " on" : "") + ((state === "locked" || state === "pending") ? " locked" : "");
+  const tile = document.createElement("span"); tile.className = "itile";
+  if(INST_IMG[id]){ const im = document.createElement("img"); im.src = INST_IMG[id]; im.alt = ""; tile.appendChild(im); }
+  else { const ph = document.createElement("span"); ph.className = "iph"; ph.textContent = name.slice(0, 1); tile.appendChild(ph); }
+  if(state === "locked" || state === "pending"){ const lk = document.createElement("span"); lk.className = "lockbadge"; lk.textContent = "🔒"; tile.appendChild(lk); }
+  b.appendChild(tile);
+  const tx = document.createElement("span"); tx.className = "ilabel";
+  const t1 = document.createElement("span"); t1.textContent = name;
+  const t2 = document.createElement("span"); t2.className = "imeta"; t2.textContent = meta || "";
+  tx.appendChild(t1); tx.appendChild(t2);
+  b.appendChild(tx);
+  return b;
+}
 function buildInstPanel(){
   const p = $("instPanel"); p.innerHTML = "";
-  const eb = document.createElement("button");
-  eb.className = "small";
-  eb.textContent = "電子ピアノ（お手本と同じ音）" + (SAVE.instrument==="epiano" ? " ✓" : "");
+  const eSel = SAVE.instrument === "epiano";
+  const eb = instCard("epiano", "電子ピアノ", eSel ? "on" : "ok", eSel ? "選択中" : "お手本と同じ音");
   eb.addEventListener("click", ()=>{ SAVE.instrument = "epiano"; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：電子ピアノ"; buildInstPanel(); if(AC) playLead(69, AC.currentTime, 0.7, 0.3); });
   p.appendChild(eb);
   const un = unlockedCount();
   AVAIL.forEach((it, i)=>{
-    const b = document.createElement("button");
-    b.className = "small";
+    const sel = SAVE.instrument === it[0];
     if(i < un){
-      b.textContent = it[1] + (SAVE.instrument===it[0] ? " ✓" : "");
+      const b = instCard(it[0], it[1], sel ? "on" : "ok", sel ? "選択中" : "");
       b.addEventListener("click", ()=>{ SAVE.instrument = it[0]; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：" + it[1]; buildInstPanel(); previewInst(it[0]); });
-    } else { b.textContent = "🔒 " + it[1]; b.classList.add("locked"); b.disabled = true; }
-    p.appendChild(b);
+      p.appendChild(b);
+    } else {
+      const b = instCard(it[0], it[1], "locked", "未解放");
+      b.disabled = true;
+      p.appendChild(b);
+    }
   });
   for(const it of INSTRUMENTS){
     if(SAMPLED[it[0]] || SYNTH[it[0]]) continue;
-    const b = document.createElement("button");
-    b.className = "small locked"; b.disabled = true;
-    b.textContent = "🔒 " + it[1] + "（後日追加）";
+    const b = instCard(it[0], it[1], "pending", "後日追加");
+    b.disabled = true;
     p.appendChild(b);
   }
 }
