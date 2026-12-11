@@ -17,6 +17,7 @@
   .cartcard{ display:flex; align-items:center; gap:12px; }
   .cartcard img{ width:84px; height:84px; object-fit:cover; border-radius:8px; border:1px solid var(--line); flex:none; }
   .cartcard .clabel{ white-space:normal; line-height:1.45; }
+  .cartcard .cmeta{ display:block; }
   .modeRow{ display:flex; gap:8px; margin:0 0 14px; }
   .selTop{ display:flex; justify-content:space-between; align-items:center; }
   .selTop h2{ margin:10px 2px 4px; }
@@ -82,7 +83,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.3.5</div>
+  <div class="ver">YOUR TURN v0.3.6</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -489,7 +490,10 @@ function buildSelect(){
     const span = document.createElement("span");
     span.className = "clabel";
     const label = id==="castle" ? "ムソルグスキー ― 古城" : c.composer + " ― " + c.title;
-    span.textContent = label + "　" + starStr(c.stars) + (rec ? "　ベスト " + rec.score : "");
+    const t1 = document.createElement("span"); t1.textContent = label;
+    const t2 = document.createElement("span"); t2.className = "cmeta";
+    t2.textContent = starStr(c.stars) + (rec ? "　ベスト " + rec.score : "");
+    span.appendChild(t1); span.appendChild(t2);
     b.appendChild(img); b.appendChild(span);
     b.addEventListener("click", ()=>{ sfx("confirm"); startGame(id); });
     list.appendChild(b);
