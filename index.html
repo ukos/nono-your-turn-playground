@@ -61,7 +61,7 @@
   .hudSong{ font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hudStats{ display:flex; justify-content:flex-end; gap:16px; margin-top:2px; white-space:nowrap; }
   .hud b{ color:var(--ivory); font-size:15px; }
-  #judgePop{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:5; pointer-events:none; text-align:center; font-family:Georgia,"Hiragino Mincho ProN","Yu Mincho",serif; font-style:italic; font-weight:700; font-size:48px; letter-spacing:2px; color:var(--gold); text-shadow:0 2px 18px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); white-space:nowrap; }
+  #judgePop{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:5; pointer-events:none; text-align:center; font-family:Georgia,"Hiragino Mincho ProN","Yu Mincho",serif; font-style:italic; font-weight:700; font-size:min(48px,10.5vw); letter-spacing:1px; max-width:96vw; color:var(--gold); text-shadow:0 2px 18px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); white-space:nowrap; }
   #cv{ display:block; width:100%; min-width:0; flex:1; min-height:300px; background:#05071a; border:1px solid var(--line); border-radius:10px; touch-action:none; }
   table{ width:100%; border-collapse:collapse; margin:10px 0; }
   td,th{ border-bottom:1px solid var(--line); padding:9px 6px; font-size:15px; text-align:left; }
@@ -77,7 +77,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel" style="display:none"></div>
-  <div class="ver">YOUR TURN v0.3.0</div>
+  <div class="ver">YOUR TURN v0.3.1</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -243,8 +243,9 @@ function judgeTap(notes, t, eighthSec){
 "use strict";
 /* ===== 保存 ===== */
 const SAVE_KEY = "your-turn-save-v1";
-let SAVE = { bgm:true, mode:"normal", instrument:"piano", clears:{}, records:{} };
+let SAVE = { bgm:true, mode:"normal", instrument:"epiano", clears:{}, records:{}, ver:2 };
 try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if(s) SAVE = Object.assign(SAVE, s); }catch(e){}
+if(!SAVE.ver || SAVE.ver < 2){ SAVE.instrument = "epiano"; SAVE.ver = 2; persist(); }
 function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); }catch(e){} }
 const INSTRUMENTS = [
   ["piano","ピアノ"],["flute","フルート"],["clarinet","クラリネット"],["violin","バイオリン"],["cello","チェロ"],
@@ -258,7 +259,7 @@ const INSTRUMENTS = [
 const SAMPLED = { "piano":1,"flute":1,"clarinet":1,"violin":1,"cello":1,"trumpet":1,"sax-alto":1,"sax-soprano":1,"sax-tenor":1,"sax-baritone":1,"eguitar":1,"bass":1,"tuba":1,"trombone":1,"bassoon":1,"oboe":1,"recorder-soprano":1,"recorder-alto":1 };
 const AVAIL = INSTRUMENTS.filter(x=>SAMPLED[x[0]]);
 function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(AVAIL.length, 1 + n); }
-function instName(id){ const f = INSTRUMENTS.find(x=>x[0]===id); return f ? f[1] : id; }
+function instName(id){ if(id==="epiano") return "電子ピアノ"; const f = INSTRUMENTS.find(x=>x[0]===id); return f ? f[1] : id; }
 function recFor(id, mode){ const r = SAVE.records[id]; if(!r) return null; if(r.score !== undefined) return mode==="normal" ? r : null; return r[mode] || null; }
 
 /* ===== 画面 ===== */
@@ -272,7 +273,7 @@ function show(id){
 let AC=null, master=null, bgmNodes=[];
 function ensureAudio(){
   if(AC) { if(AC.state!=="running") AC.resume(); return; }
-  AC = new (window.AudioContext||window.webkitAudioContext)();
+  AC = new (window.AudioContext||window.webkitAudioContext)({ latencyHint:"interactive" });
   master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
   if(AC.state!=="running") AC.resume();
   sfxInit(AC, master, "");
@@ -356,7 +357,7 @@ function playSample(inst, midi, t, vol){
   return true;
 }
 function playResponse(midi, t, dur, vol){
-  const inst = SAVE.instrument || "piano";
+  const inst = SAVE.instrument || "epiano";
   const pack = SAMPLES[inst];
   if(pack){
     let m2 = midi + (G && G.instShift ? G.instShift : 0);
@@ -425,6 +426,11 @@ for(const id in SAVE.records){
 }
 function buildInstPanel(){
   const p = $("instPanel"); p.innerHTML = "";
+  const eb = document.createElement("button");
+  eb.className = "small";
+  eb.textContent = "電子ピアノ（お手本と同じ音）" + (SAVE.instrument==="epiano" ? " ✓" : "");
+  eb.addEventListener("click", ()=>{ SAVE.instrument = "epiano"; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：電子ピアノ"; buildInstPanel(); if(AC) playLead(69, AC.currentTime, 0.7, 0.3); });
+  p.appendChild(eb);
   const un = unlockedCount();
   AVAIL.forEach((it, i)=>{
     const b = document.createElement("button");
@@ -443,7 +449,7 @@ function buildInstPanel(){
     p.appendChild(b);
   }
 }
-$("instBtn").textContent = "楽器：" + instName(SAVE.instrument || "piano");
+$("instBtn").textContent = "楽器：" + instName(SAVE.instrument || "epiano");
 $("instBtn").addEventListener("click", ()=>{
   if(SAVE.bgm && !gateDone) return;
   ensureAudio(); sfx("click");
@@ -489,7 +495,8 @@ $("retryBtn").addEventListener("click", ()=>{ sfx("confirm"); startGame(curCartI
 const cv = $("cv"), ctx = cv.getContext("2d");
 let G = null, curCartId = null;
 function fitCanvas(){
-  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio||1);
+  window.__dprCap = dpr;
   cv.width = Math.max(300, r.width)*dpr; cv.height = Math.max(300, r.height)*dpr;
 }
 window.addEventListener("resize", fitCanvas);
@@ -510,7 +517,7 @@ function startGame(cartId){
   curCartId = cartId;
   const c = CARTRIDGES[cartId];
   const eighth = 60/c.bpm/2; /* 8分音符の秒数 */
-  if(AC) loadSamples(SAVE.instrument || "piano");
+  if(AC) loadSamples(SAVE.instrument || "epiano");
   G = { cart:c, eighth, phraseIdx:0, phase:"call", phaseStart:0, notes:[], accEvents:[], scheduled:new Set(), instShift:0,
         score:0, mode:(SAVE.mode||"normal"), counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0,DECO:0}, raf:0, gapUntil:0, started:false };
   $("hudSong").textContent = c.composer + " ― " + c.title.split("（")[0];
@@ -531,7 +538,7 @@ function beginPhrase(idx){
   const c = G.cart;
   G.phraseIdx = idx; G.phase = (G.mode==="myturn") ? "response" : "call"; G.scheduled = new Set();
   G.notes = phraseNotes(idx); G.accEvents = phraseAcc(idx);
-  G.instShift = phraseShift(G.notes, SAVE.instrument || "piano");
+  G.instShift = phraseShift(G.notes, SAVE.instrument || "epiano");
   const now = performance.now()/1000;
   G.phaseStart = now + 1.2; /* 1.2秒の溜め */
   for(const n of G.notes){ n.time = 0; } /* phase開始時に確定 */
@@ -672,7 +679,7 @@ function pitchColor(midi, lo, hi){
   return "hsl(" + hues[pc % hues.length] + ",70%,60%)";
 }
 function draw(now){
-  const W = cv.width, H = cv.height, dpr = window.devicePixelRatio||1;
+  const W = cv.width, H = cv.height, dpr = window.__dprCap || Math.min(2, window.devicePixelRatio||1);
   ctx.fillStyle = "#05071a"; ctx.fillRect(0,0,W,H);
   /* 曲ごとの背景画像（カバー表示） */
   const bg = (G && G.cart) ? BG_IMGS[G.cart.bg] : null;
