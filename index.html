@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.5</div>
+  <div class="ver">YOUR TURN v0.4.6</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -393,12 +393,14 @@ function playSample(inst, midi, t, vol, dur){
   for(const m of SAMPLES[inst].notes){ const d = Math.abs(m - midi); if(d < bd){ bd = d; src = m; } }
   const s = AC.createBufferSource(); s.buffer = map[src];
   s.playbackRate.value = Math.pow(2, (midi - src)/12);
+  /* 短い音では、サンプルの静かな立ち上がり部分を少し飛ばしてから鳴らす（速いパッセージで音が出ないように聞こえる問題への対策） */
+  const skip = (dur && dur < 0.4) ? 0.07 : 0;
   const g = AC.createGain();
   const d = Math.max(0.06, dur || 0.5), rel = Math.min(0.09, d * 0.5);
   g.gain.setValueAtTime(vol, t);
   g.gain.setValueAtTime(vol, t + Math.max(0.02, d - rel));
   g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.02);
-  s.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.08);
+  s.connect(g); g.connect(master); s.start(t, skip); s.stop(t + d + 0.08);
   return true;
 }
 function playResponse(midi, t, dur, vol){
