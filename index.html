@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.9</div>
+  <div class="ver">YOUR TURN v0.5.0</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -364,11 +364,23 @@ function loadSamples(inst){
     const sr = buf.sampleRate, slot = SAMPLES[inst].slot, ch = buf.getChannelData(0), map = {};
     SAMPLES[inst].notes.forEach((m, i)=>{
       const s0 = Math.floor(i*slot*sr), s1 = Math.min(ch.length, Math.floor((i+1)*slot*sr));
-      let on = s0; const th = 0.015;
-      while(on < s1 && Math.abs(ch[on]) < th) on++;
-      if(on > s0 + Math.floor(0.4*sr)) on = s0;
+      /* 鳴り始めの検出：スロット内の包絡（10ms窓の最大値）のピークを求め、ピークの35%に初めて達する位置から切り出す。
+         録音ごとの前置きの無音・微音に引きずられると「遅れて聞こえる・小さい・出ない」になるため、音の芯から鳴らす */
+      const win = Math.max(64, Math.floor(0.01*sr));
+      const nw = Math.max(1, Math.floor((s1 - s0)/win));
+      const env = new Float32Array(nw);
+      let peak = 0;
+      for(let w=0; w<nw; w++){
+        let mx = 0; const a = s0 + w*win;
+        for(let j=a;j<a+win;j+=4){ const v = Math.abs(ch[j]); if(v>mx) mx = v; }
+        env[w] = mx; if(mx>peak) peak = mx;
+      }
+      let on = s0;
+      if(peak > 0){
+        let w = 0; while(w < nw && env[w] < 0.35*peak) w++;
+        on = Math.max(s0, Math.min(s1 - Math.floor(0.1*sr), s0 + w*win - Math.floor(0.02*sr)));
+      }
       const len = Math.min(s1 - on, Math.floor(2.6*sr));
-      let peak = 0; for(let j=on;j<on+len;j+=4){ const a = Math.abs(ch[j]); if(a>peak) peak = a; }
       const b = AC.createBuffer(1, len, sr), d = b.getChannelData(0);
       const g = peak > 0 ? Math.min(2.5, 0.72/peak) : 1;
       for(let j=0;j<len;j++) d[j] = ch[on+j]*g;
@@ -393,14 +405,12 @@ function playSample(inst, midi, t, vol, dur){
   for(const m of SAMPLES[inst].notes){ const d = Math.abs(m - midi); if(d < bd){ bd = d; src = m; } }
   const s = AC.createBufferSource(); s.buffer = map[src];
   s.playbackRate.value = Math.pow(2, (midi - src)/12);
-  /* 短い音では、サンプルの静かな立ち上がり部分を少し飛ばしてから鳴らす（速いパッセージで音が出ないように聞こえる問題への対策） */
-  const skip = (dur && dur < 0.4) ? 0.07 : 0;
   const g = AC.createGain();
   const d = Math.max(0.06, dur || 0.5), rel = Math.min(0.09, d * 0.5);
   g.gain.setValueAtTime(vol, t);
   g.gain.setValueAtTime(vol, t + Math.max(0.02, d - rel));
   g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.02);
-  s.connect(g); g.connect(master); s.start(t, skip); s.stop(t + d + 0.08);
+  s.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.08);
   return true;
 }
 function playResponse(midi, t, dur, vol){
