@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.5.1</div>
+  <div class="ver">YOUR TURN v0.5.2</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -274,9 +274,10 @@ const INSTRUMENTS = [
   ["cornet","コルネット"],["tuba","チューバ"],["trombone","トロンボーン"],["bassoon","ファゴット"],["shakuhachi","尺八"],
   ["oboe","オーボエ"],["sax-soprano-curved","サクセロ"],["flugelhorn","フリューゲルホルン"],["trumpet-piccolo","ピッコロトランペット"],
   ["shamisen","三味線"],["sho","笙"],["recorder-soprano","ソプラノリコーダー"],["recorder-alto","アルトリコーダー"],["sanshin","三線"],
-  ["voice-soprano","女声ソプラノ"],["voice-alto","女声アルト"],["voice-tenor","男声テノール"],["voice-baritone","男声バリトン"]
+  ["voice-soprano","女声ソプラノ"],["voice-alto","女声アルト"],["voice-tenor","男声テノール"],["voice-baritone","男声バリトン"],
+  ["horn","ホルン"],["harp","ハープ"],["organ","オルガン"],["marimba","マリンバ"],["contrabass","コントラバス"]
 ];
-const SAMPLED = { "piano":1,"flute":1,"clarinet":1,"violin":1,"cello":1,"trumpet":1,"sax-alto":1,"sax-soprano":1,"sax-tenor":1,"sax-baritone":1,"eguitar":1,"bass":1,"tuba":1,"trombone":1,"bassoon":1,"oboe":1,"recorder-soprano":1,"recorder-alto":1 };
+const SAMPLED = { "piano":1,"flute":1,"clarinet":1,"violin":1,"cello":1,"trumpet":1,"sax-alto":1,"sax-soprano":1,"sax-tenor":1,"sax-baritone":1,"eguitar":1,"bass":1,"tuba":1,"trombone":1,"bassoon":1,"oboe":1,"recorder-soprano":1,"recorder-alto":1,"sax-soprano-curved":1,"flugelhorn":1,"trumpet-piccolo":1,"voice-baritone":1,"horn":1,"harp":1,"organ":1,"marimba":1,"contrabass":1 };
 const SYNTH = { "sho":1 };
 const AVAIL = INSTRUMENTS.filter(x=>SAMPLED[x[0]] || SYNTH[x[0]]);
 function unlockedCount(){ let n = 0; for(const k in (SAVE.clears||{})) if(SAVE.clears[k]) n++; return Math.min(AVAIL.length, 1 + n); }
