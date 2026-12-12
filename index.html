@@ -22,7 +22,7 @@
   .selTop{ display:flex; justify-content:space-between; align-items:center; }
   .selTop h2{ margin:10px 2px 4px; }
   .selTop button{ width:auto; flex:none; margin:0; }
-  .modeRow button{ flex:1; }
+  .modeRow button{ flex:1; text-align:center; }
   .modeRow button.off{ opacity:.45; }
   #instPanel{ position:relative; width:92%; margin-left:auto; margin-right:auto; max-height:0; overflow:hidden; opacity:0; transform:translateY(-6px); transform-origin:top center; margin-top:0; padding:0 10px;
     border:0 solid rgba(212,175,55,.55); border-radius:6px;
@@ -98,14 +98,14 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.6</div>
+  <div class="ver">YOUR TURN v0.4.7</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
 <div id="select" class="screen">
   <div class="selTop"><h2>曲を選ぶ</h2><button class="small" id="backTitle">タイトルへ</button></div>
   <p class="sub">カートリッジを選んでください。</p>
-  <div class="modeRow"><button id="modeNormal">お手本あり</button><button id="modeMy">My TURN（お手本なし）</button></div>
+  <div class="modeRow"><button id="modeNormal">お手本あり</button><button id="modeMy">My TURN</button></div>
   <div id="cartList"></div>
 </div>
 
