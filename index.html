@@ -24,12 +24,12 @@
   .selTop button{ width:auto; flex:none; margin:0; }
   .modeRow button{ flex:1; }
   .modeRow button.off{ opacity:.45; }
-  #instPanel{ position:relative; max-height:0; overflow:hidden; opacity:0; transform:translateY(-6px); margin-top:0; padding:0 10px;
+  #instPanel{ position:relative; width:92%; margin-left:auto; margin-right:auto; max-height:0; overflow:hidden; opacity:0; transform:translateY(-6px); transform-origin:top center; margin-top:0; padding:0 10px;
     border:0 solid rgba(212,175,55,.55); border-radius:6px;
     background:linear-gradient(180deg, rgba(212,175,55,.85) 0 5px, #181236 5px, #100c26 calc(100% - 5px), rgba(212,175,55,.85) calc(100% - 5px));
     box-shadow:inset 0 0 28px rgba(0,0,0,.6);
     transition:max-height .38s ease, opacity .3s ease, transform .38s ease, margin-top .38s ease, padding .38s ease; }
-  #instPanel.open{ max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; opacity:1; transform:none; margin-top:10px; padding:12px 10px 14px; border-width:1px; }
+  #instPanel.open{ max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; opacity:1; transform:none; margin-top:6px; padding:12px 10px 14px; border-width:1px; }
   #instPanel .instcard{ background:rgba(242,234,216,.05); border:1px solid rgba(212,175,55,.30); border-radius:6px; padding:9px 10px; margin:8px 0 0; }
   #instPanel .instcard.on{ border-color:var(--gold); background:rgba(212,175,55,.13); }
   .instcard{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; margin-top:8px; }
@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.3</div>
+  <div class="ver">YOUR TURN v0.4.5</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -416,9 +416,18 @@ function playResponse(midi, t, dur, vol){
 }
 function previewInst(inst){
   if(!AC) return;
-  if(inst === "sho"){ playSho(69, AC.currentTime, 0.7, 0.3); return; }
+  if(AC.state !== "running") AC.resume();
+  if(inst === "sho"){ playSho(60, AC.currentTime, 1.2, 0.5); return; }
   loadSamples(inst);
-  if(!playSample(inst, 69, AC.currentTime, 0.5, 0.7)) playLead(69, AC.currentTime, 0.7, 0.3);
+  /* 試聴は、その楽器の音域の真ん中にいちばん近い「ド」を堂々と鳴らす（サンプルの移調が最小になり、音が細らない） */
+  let c = 60;
+  const pack = SAMPLES[inst];
+  if(pack){
+    const mid = (pack.notes[0] + pack.notes[pack.notes.length-1]) / 2;
+    let bd = 1e9;
+    for(let m = 24; m <= 108; m += 12){ const d = Math.abs(m - mid); if(d < bd){ bd = d; c = m; } }
+  }
+  if(!playSample(inst, c, AC.currentTime, 0.85, 1.4)) playLead(c, AC.currentTime, 1.2, 0.5);
 }
 
 /* ===== タイトルBGM（ボレロ主題Aループ、簡易編曲） ===== */
@@ -496,12 +505,12 @@ function buildInstPanel(){
   const p = $("instPanel"); p.innerHTML = "";
   const eSel = SAVE.instrument === "epiano";
   const eb = instCard("epiano", "電子ピアノ", eSel ? "on" : "ok", eSel ? "選択中" : "お手本と同じ音");
-  eb.addEventListener("click", ()=>{ SAVE.instrument = "epiano"; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：電子ピアノ"; buildInstPanel(); if(AC) playLead(69, AC.currentTime, 0.7, 0.3); });
+  eb.addEventListener("click", ()=>{ SAVE.instrument = "epiano"; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：電子ピアノ"; if(AC){ if(AC.state !== "running") AC.resume(); playLead(60, AC.currentTime, 1.2, 0.5); } buildInstPanel(); });
   p.appendChild(eb);
   for(const it of AVAIL.filter(x => isUnlocked(x[0]))){
     const sel = SAVE.instrument === it[0];
     const b = instCard(it[0], it[1], sel ? "on" : "ok", sel ? "選択中" : "");
-    b.addEventListener("click", ()=>{ SAVE.instrument = it[0]; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：" + it[1]; buildInstPanel(); previewInst(it[0]); });
+    b.addEventListener("click", ()=>{ SAVE.instrument = it[0]; persist(); sfx("confirm"); $("instBtn").textContent = "楽器：" + it[1]; previewInst(it[0]); buildInstPanel(); });
     p.appendChild(b);
   }
   for(const it of AVAIL.filter(x => !isUnlocked(x[0]))){
@@ -707,19 +716,16 @@ cv.addEventListener("pointerdown", e=>{
     if(res.kind!=="MISS") playResponse(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.85);
     else playResponse(n.midi, AC.currentTime, n.durEighth*G.eighth, 0.25);
     popJudge(res.kind);
+  } else if(res.kind==="DECO"){
+    G.counts.DECO++; G.score += SCORE.DECO;
+    const up = G.notes.find(n=>!n.judged);
+    if(up) playInner(up.midi+12, AC.currentTime, G.eighth*0.8, 0.14);
+    popJudge("DECORATION +");
   } else {
-    /* 判定対象のないタップでも、いちばん近い音が範囲内ならその音を鳴らす（速いパッセージでタップが無音になる穴を塞ぐ。判定とスコアは変えない） */
-    let bn = null, bd = 1e9;
-    for(const n of G.notes){ const d = Math.abs(now - n.time); if(d < bd){ bd = d; bn = n; } }
-    const nearNote = bn && bd <= JUDGE.consume;
-    if(res.kind==="DECO"){
-      G.counts.DECO++; G.score += SCORE.DECO;
-      popJudge("DECORATION +");
-      if(nearNote){ playResponse(bn.midi, AC.currentTime, bn.durEighth*G.eighth, 0.5); }
-      else { const up = G.notes.find(n=>!n.judged); if(up) playInner(up.midi+12, AC.currentTime, G.eighth*0.8, 0.14); }
-    } else if(nearNote){
-      playResponse(bn.midi, AC.currentTime, bn.durEighth*G.eighth, 0.5);
-    }
+    /* 判定対象のないタップ（速いパッセージで先走った等）でも、次に弾く音が近いならその音を鳴らす。
+       時間的にいちばん近い音（＝弾き終えた前の音）だと「音程がずれた」ように聞こえるため、狙っているはずの次の音を使う。判定とスコアは変えない */
+    const up = G.notes.find(n=>!n.judged);
+    if(up && (up.time - now) <= 0.45) playResponse(up.midi, AC.currentTime, up.durEighth*G.eighth, 0.5);
   }
   updateHud();
 });
