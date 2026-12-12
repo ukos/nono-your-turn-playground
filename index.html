@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.8</div>
+  <div class="ver">YOUR TURN v0.4.9</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -359,7 +359,7 @@ const sampleCache = {}, sampleLoading = {};
 function loadSamples(inst){
   if(!AC || sampleCache[inst] || sampleLoading[inst] || !SAMPLES[inst]) return;
   sampleLoading[inst] = true;
-  fetch("samples/" + inst + ".mp3").then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); })
+  fetch("samples/" + inst + ".mp3?v=3") /* パック差し替え時に端末キャッシュを確実に切り替えるための版番号 */.then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); })
   .then(ab=>AC.decodeAudioData(ab)).then(buf=>{
     const sr = buf.sampleRate, slot = SAMPLES[inst].slot, ch = buf.getChannelData(0), map = {};
     SAMPLES[inst].notes.forEach((m, i)=>{
