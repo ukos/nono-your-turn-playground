@@ -98,7 +98,7 @@
   <button id="toSelect">曲を選ぶ</button>
   <button id="instBtn">楽器：ピアノ</button>
   <div id="instPanel"></div>
-  <div class="ver">YOUR TURN v0.4.7</div>
+  <div class="ver">YOUR TURN v0.4.8</div>
   <div class="ver" style="font-size:10px;opacity:.55">Saxophone samples: Music Technology Group, Universitat Pompeu Fabra (CC BY 4.0)</div>
 </div>
 
@@ -594,20 +594,21 @@ function startGame(cartId){
   const eighth = 60/c.bpm/2; /* 8分音符の秒数 */
   if(AC) loadSamples(SAVE.instrument || "epiano");
   G = { cart:c, eighth, phraseIdx:0, phase:"call", phaseStart:0, notes:[], accEvents:[], scheduled:new Set(), instShift:0,
-        score:0, mode:(SAVE.mode||"normal"), counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0,DECO:0}, raf:0, gapUntil:0, started:false };
+        score:0, mode:(SAVE.mode||"normal"), counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0,DECO:0}, raf:0, gapUntil:0, started:false, continuous:false, phraseStartE:null, hudP:0 };
   $("hudSong").textContent = c.composer + " ― " + c.title.split("（")[0];
   show("game"); fitCanvas();
-  beginPhrase(0);
+  if(G.mode==="myturn"){ G.continuous = true; setupContinuous(); }
+  else beginPhrase(0);
   cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(tick);
 }
 function phraseNotes(phraseIdx){
   const c = G.cart;
-  return c.phrases[phraseIdx].map(n=>({ atEighth:n[0], midi:n[1], durEighth:n[2], judged:false, hit:false }));
+  return c.phrases[phraseIdx].map((n,i)=>({ atEighth:n[0], midi:n[1], durEighth:n[2], judged:false, hit:false, uid:phraseIdx+"_"+i }));
 }
 function phraseAcc(phraseIdx){
   const c = G.cart;
-  if(c.id==="bolero") return boleroAcc(phraseIdx);
-  return (c.acc[phraseIdx]||[]).map(n=>({ at:n[0], midi:n[1], dur:n[2], kind:"note" }));
+  if(c.id==="bolero") return boleroAcc(phraseIdx).map((ev,i)=>Object.assign({}, ev, { uid:"b"+phraseIdx+"_"+i }));
+  return (c.acc[phraseIdx]||[]).map((n,i)=>({ at:n[0], midi:n[1], dur:n[2], kind:"note", uid:phraseIdx+"_"+i }));
 }
 function beginPhrase(idx){
   const c = G.cart;
@@ -627,6 +628,27 @@ function setNoteTimes(){
   for(const ev of G.accEvents){ const e = ev.at + (ev.dur||0); if(e > spanE) spanE = e; }
   G.phaseEnd = t0 + spanE*G.eighth + 0.6; /* フェーズ長は旋律と伴奏の長い方から決める（固定24分音符は誤り） */
   G.leadStart = G.phaseStart;
+}
+/* My TURN専用：全フレーズを1本の流れにつなぎ、フレーズ間の間隔をなくす */
+function setupContinuous(){
+  const c = G.cart;
+  G.phase = "response"; G.scheduled = new Set();
+  G.notes = []; G.accEvents = []; G.phraseStartE = [];
+  let off = 0;
+  c.phrases.forEach((ph, pi)=>{
+    G.phraseStartE.push(off);
+    for(const n of phraseNotes(pi)){ n.atEighth += off; G.notes.push(n); }
+    let spanE = Math.max(...ph.map(n=>n[0]+n[2]));
+    for(const ev of phraseAcc(pi)){ ev.at += off; G.accEvents.push(ev); const e = ev.at + (ev.dur||0); if(e - off > spanE) spanE = e - off; }
+    off += spanE;
+  });
+  G.instShift = phraseShift(G.notes, SAVE.instrument || "epiano");
+  const now = performance.now()/1000;
+  G.phaseStart = now + 1.2; /* 最初だけ1.2秒の溜め。以後は間隔なしで続く */
+  for(const n of G.notes){ n.time = 0; }
+  G.hudP = 0;
+  $("hudPhrase").textContent = "1 / " + c.phrases.length;
+  setNoteTimes();
 }
 function beginResponse(){
   G.phase = "response"; G.scheduled = new Set();
@@ -691,11 +713,11 @@ function scheduleAudio(now){
   const ahead = now + 0.18;
   const t0 = G.phaseStart + 4*G.eighth*2;
   const list = [];
-  if(G.phase==="call") for(const n of G.notes) list.push({ key:"m"+n.atEighth+"_"+n.midi, at:t0+n.atEighth*G.eighth, fn:(t)=>playLead(n.midi, t, n.durEighth*G.eighth, 0.26) });
+  if(G.phase==="call") for(const n of G.notes) list.push({ key:"m"+n.uid, at:t0+n.atEighth*G.eighth, fn:(t)=>playLead(n.midi, t, n.durEighth*G.eighth, 0.26) });
   for(const ev of G.accEvents){
     const at = t0 + ev.at*G.eighth;
-    if(ev.kind==="tick") list.push({ key:"t"+ev.at, at, fn:(t)=>noiseHit(t, ev.vol*0.5, 0.04) });
-    else list.push({ key:"a"+ev.at+"_"+ev.midi, at, fn:(t)=>playInner(ev.midi, t, (ev.dur||2)*G.eighth, G.phase==="call"?0.12:0.10) });
+    if(ev.kind==="tick") list.push({ key:"t"+ev.uid, at, fn:(t)=>noiseHit(t, ev.vol*0.5, 0.04) });
+    else list.push({ key:"a"+ev.uid, at, fn:(t)=>playInner(ev.midi, t, (ev.dur||2)*G.eighth, G.phase==="call"?0.12:0.10) });
   }
   for(const it of list){
     if(it.at <= ahead && !G.scheduled.has(it.key)){
@@ -753,8 +775,15 @@ function tick(){
       }
     }
   }
+  if(G.continuous && G.phraseStartE){
+    const t0c = G.phaseStart + 4*G.eighth*2;
+    let p = 0;
+    for(let k=0;k<G.phraseStartE.length;k++){ if(now >= t0c + G.phraseStartE[k]*G.eighth) p = k; }
+    if(p !== G.hudP){ G.hudP = p; G.phraseIdx = p; $("hudPhrase").textContent = (p+1) + " / " + G.cart.phrases.length; }
+  }
   if(now > G.phaseEnd){
     if(G.phase==="call"){ beginResponse(); }
+    else if(G.continuous){ finishGame(); return; }
     else { finishPhrase(); if(!G) return; }
   }
   draw(now);
@@ -784,7 +813,8 @@ function draw(now){
   const lead = 4*G.eighth*2; /* 落下にかかる秒数 */
   /* 拍の分割線（8分グリッド） */
   ctx.strokeStyle = "rgba(154,163,199,0.25)"; ctx.lineWidth = 1;
-  for(let e=0; e<=24; e++){
+  const e0 = Math.max(0, Math.floor((now - t0)/G.eighth) - 1);
+  for(let e=e0; e<=e0+26; e++){
     const nt = t0 + e*G.eighth;
     const y = lineY - (nt - now)/lead * (lineY - topY);
     if(y>topY && y<lineY){ ctx.beginPath(); ctx.moveTo(laneL, y); ctx.lineTo(laneR, y); ctx.stroke(); }
